@@ -20,6 +20,8 @@ Schemas/codex/                Generated Codex app-server schemas
 Shortcuts/                    Shortcut build guide and source manifests
 Prompts/                      Versioned prompt compiler and summarizer templates
 Docs/validation.md            Live server probes and device validation checklist
+Docs/manual-test-matrix.md    Beginner-friendly manual verification matrix
+Docs/carplay.md               Voice-only CarPlay setup and checklist
 project.yml                   XcodeGen project definition
 CodexConnector.xcodeproj      Generated Xcode project
 ```
@@ -40,7 +42,7 @@ Generate a capability token and keep it out of source control:
 ```sh
 mkdir -p ~/.codex-connector
 chmod 700 ~/.codex-connector
-openssl rand -hex 32 > ~/.codex-connector/ws-token
+openssl rand -hex 32 | tr -d '\n' > ~/.codex-connector/ws-token
 chmod 600 ~/.codex-connector/ws-token
 ```
 
@@ -139,6 +141,12 @@ Server-initiated approval, permission, and user-input requests are recorded and 
 
 Binary `.shortcut` exports and Apple Intelligence `Use Model` configuration must be created and exported in the Shortcuts app on a compatible device. The repository includes the source manifests and setup instructions instead of unverified binary exports.
 
+## CarPlay
+
+CarPlay support is voice-only through Siri running the `Talk to Codex` and `Codex Status` shortcuts. The app needs no CarPlay entitlement for this path because CarPlay shows Siri's normal voice interface, not a Codex Connector screen. A custom CarPlay UI would require an Apple-approved app category and entitlement, so it stays out of scope.
+
+Enable Siri, allow running scripts in Shortcuts, add Siri phrases for the voice shortcuts, and invoke them from the CarPlay voice button while parked. Authentication policies still apply on a locked iPhone. See `Docs/carplay.md` for setup, safety rules, and the manual checklist.
+
 ## Tests and validation
 
 Run unit tests with mocked transports:
@@ -149,7 +157,7 @@ swift test
 
 The suite covers JSON-RPC correlation, error decoding, notifications, server-initiated requests, timeouts, cancellation, transport security, Codex wire payloads, entity matching, identity encoding, allowlist enforcement, Keychain storage, and the ambiguous-delivery state machine. Unit tests never contact a live server.
 
-See `Docs/validation.md` for live server probe results, including detached execution, reconnection, approval replay, authentication rejection, steering, and interruption.
+See `Docs/validation.md` for live server probe results, including detached execution, reconnection, approval replay, authentication rejection, steering, and interruption. Follow `Docs/manual-test-matrix.md` for click-by-click instructions that take you from simulator smoke tests through signed device checks, all eight App Intents, all five Shortcuts, ambiguous delivery, approvals, security, Foundation Models benchmarking, and cleanup.
 
 ## Remaining device gates
 

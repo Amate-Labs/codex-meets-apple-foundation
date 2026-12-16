@@ -18,6 +18,7 @@ These five Shortcuts connect Siri dictation, the on-device Foundation Model, and
 - Keep the five shortcut names exact. `Run Shortcut` calls `Select Codex Thread` by name.
 - Build `Select Codex Thread` first, then the four shortcuts that call it.
 - Keep the shortcuts audio-only. Approval decisions and detailed reviews stay in Codex.
+- For CarPlay, add Siri phrases for `Talk to Codex` and `Codex Status` and invoke them from the CarPlay voice button. See `Docs/carplay.md` for setup, safety rules, and the CarPlay checklist.
 - No one has built or run these graphs on a device yet. Treat the steps as build instructions and validate each shortcut in Shortcuts against your iOS build, signed app, and Codex App Server version.
 
 ## Codex Connector actions in Shortcuts
