@@ -157,7 +157,7 @@ swift test
 
 The suite covers JSON-RPC correlation, error decoding, notifications, server-initiated requests, timeouts, cancellation, transport security, Codex wire payloads, entity matching, identity encoding, allowlist enforcement, Keychain storage, and the ambiguous-delivery state machine. Unit tests never contact a live server.
 
-See `Docs/validation.md` for live server probe results, including detached execution, reconnection, approval replay, authentication rejection, steering, and interruption. Follow `Docs/manual-test-matrix.md` for click-by-click instructions that take you from simulator smoke tests through signed device checks, all eight App Intents, all five Shortcuts, ambiguous delivery, approvals, security, Foundation Models benchmarking, and cleanup.
+See `Docs/validation.md` for live server probe results, including detached execution, reconnection, approval replay, authentication rejection, steering, and interruption. Follow `Docs/manual-test-matrix.md` for the short verification path that covers a remote app server, simulator smoke tests, signed device install, core App Intent checks, P0 safety behaviors, voice Shortcuts, and security checks.
 
 ## Remaining device gates
 

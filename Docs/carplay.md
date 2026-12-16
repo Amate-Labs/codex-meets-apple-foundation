@@ -9,8 +9,8 @@ Codex Connector supports a voice-only CarPlay workflow through Siri running Shor
 - CarPlay runs Siri. Siri runs Shortcuts. Shortcuts runs the Codex Connector App Intents in the background.
 - The app needs no CarPlay entitlement for this path. Apple treats these shortcuts as ordinary Siri shortcuts, not as a CarPlay app.
 - Custom CarPlay app interfaces require an Apple entitlement for an approved app category plus App Review. Codex Connector ships no CarPlay scene, no CarPlay UI, and no CarPlay entitlement.
-- `Talk to Codex` and `Codex Status` use the on-device Foundation Models `Use Model` action. The iPhone needs Apple Intelligence turned on. See Phase 10 in `Docs/manual-test-matrix.md`.
-- The phone talks to the Codex App Server through the TLS tunnel from Phase 0 of `Docs/manual-test-matrix.md`. The Mac, the server, and the tunnel must stay running.
+- `Talk to Codex` and `Codex Status` use the on-device Foundation Models `Use Model` action. The iPhone needs Apple Intelligence turned on. See the prompt templates in `Prompts/` and the optional checks in `Docs/manual-test-matrix.md`.
+- The phone talks to the Codex App Server through the TLS tunnel described in section 1 of `Docs/manual-test-matrix.md`. The server and its tunnel must stay running.
 
 ## What you need
 
@@ -18,7 +18,7 @@ Codex Connector supports a voice-only CarPlay workflow through Siri running Shor
 |---|---|
 | iPhone | iOS 26 or newer, paired with your car's CarPlay, Siri turned on |
 | Apple Intelligence | Turned on, with `Use Model` offering `On-Device` in Shortcuts |
-| Codex Connector | Signed app and App Intents extension installed, server URL and token saved, `Test Connection` passes (`Docs/manual-test-matrix.md`, Phases 2 and 3) |
+| Codex Connector | Signed app and App Intents extension installed, server URL and token saved, `Test Connection` passes (`Docs/manual-test-matrix.md`, sections 2 and 3) |
 | Voice Shortcuts | `Talk to Codex` and `Codex Status` built on the iPhone following `Shortcuts/README.md`, tested once while parked |
 | Codex server | Running on the Mac with the tunnel up and reachable from the iPhone |
 | Codex desktop client | Open on the Mac for approval review. CarPlay never reviews approvals |
@@ -188,7 +188,7 @@ Run this parked with the car powered on and CarPlay connected. If you test while
 1. On the iPhone, turn Wi-Fi off so the phone uses cellular data, then reconnect CarPlay (wireless CarPlay needs Wi-Fi; use a wired CarPlay connection for this test or toggle cellular data off instead while staying on Wi-Fi).
 2. From CarPlay, run `Codex Status` on your test thread with the phone on cellular data only. Record whether the summary plays and how long it takes.
 3. Toggle the phone back to Wi-Fi (or toggle cellular off and on), then run `Talk to Codex` with `Reply with the single word network-carplay` and run `Codex Status` again.
-4. Optionally, run `Talk to Codex` with the 1-to-400 counting prompt from Phase 5, then switch networks while the turn runs on the Mac. After the switch, run `Codex Status` twice from CarPlay.
+4. Optionally, run `Talk to Codex` with the 1-to-400 counting prompt from section 5, then switch networks while the turn runs on the server. After the switch, run `Codex Status` twice from CarPlay.
 
 Expected: `Codex Status` and `Talk to Codex` complete over the new network path once the phone has connectivity, or fail with a clear spoken error. An active turn keeps running on the Mac during the switch. The delivery state for any send is `acknowledged`, `ambiguous`, or `failed` with `Prompt not sent`, and the thread gains at most one new turn for that send.
 
@@ -208,7 +208,7 @@ PASS criteria: cancellation stops the flow, no duplicate turn appears, and statu
 
 ### CP-08 No duplicate after uncertain delivery
 
-Run this parked. You need the Airplane Mode trick from Phase 7 of `Docs/manual-test-matrix.md`, or the ability to cut the tunnel from the Mac while a passenger taps play on the phone. The simplest safe version uses a cut tunnel or the Mac Wi-Fi toggle, because Airplane Mode on the iPhone also stops wireless CarPlay.
+Run this parked. You need the network-cut test from section 5, P0-B of `Docs/manual-test-matrix.md`, or the ability to cut the tunnel from the server while a passenger taps play on the phone. The simplest safe version stops the tunnel or turns off the server network path, because Airplane Mode on the iPhone also stops wireless CarPlay.
 
 1. Start the tunnel and server as usual. Note the test thread's turn count with `thread/read` through `Execute Codex RPC` or in the desktop Codex client.
 2. From CarPlay, start `Talk to Codex` and dictate: `Reply with the single word ambiguous-carplay-1`.
@@ -221,7 +221,7 @@ PASS criteria: the spoken message matches the real outcome, one or zero new turn
 
 ### CP-09 Approval-blocked spoken message
 
-You need a thread with a pending approval; create one with Phase 8 of `Docs/manual-test-matrix.md`.
+You need a thread with a pending approval; create one with section 5, P0-C of `Docs/manual-test-matrix.md`.
 
 1. Park the car and set up the pending approval on your Mac first (send the harmless `touch /tmp/codex-approval-carplay.txt` prompt to an approval-capable thread and wait until `Get Codex Status` shows `waitingOnApproval`). Do not resolve the approval on the desktop yet.
 2. From CarPlay, run `Talk to Codex`, choose the blocked thread when asked, and give the task `Reply with the single word should-not-send`.
@@ -259,4 +259,4 @@ Future options that stay inside this architecture: add Siri phrases for `Steer C
 
 ## Recording template
 
-Use one row per run in the status sheet and attach evidence named with the test ID. For any FAIL, fill in the bug report template at the end of `Docs/manual-test-matrix.md` and include the CarPlay connection type, the Siri phrase form you used, the phone lock state, and the exact spoken text.
+Use one row per run in the status sheet and attach evidence named with the test ID. For any FAIL, record the failure details listed under Recording results in `Docs/manual-test-matrix.md` and include the CarPlay connection type, the Siri phrase form you used, the phone lock state, and the exact spoken text.
