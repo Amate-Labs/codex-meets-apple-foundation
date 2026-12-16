@@ -1,0 +1,237 @@
+{
+  "schema": {
+    "name": "codex-connector-shortcut-source",
+    "version": 1,
+    "description": "Human-readable source manifest for one Apple Shortcut. Build the shortcut by hand in the Shortcuts app on an Apple Intelligence device. The Shortcuts app produces the binary .shortcut export on device.",
+    "conventions": {
+      "shortcut.exportFileName": "File name to use when you export the built shortcut from the Shortcuts app on device.",
+      "shortcut.inputs": "Shortcut Input fields the shortcut reads. An empty list means the shortcut reads no input.",
+      "shortcut.output": "Value the shortcut returns to a caller. Shortcuts that only speak return type None.",
+      "steps.id": "Stable name for the step inside this file.",
+      "steps.notes": "Build hint or behavior note for the step. Notes do not add actions.",
+      "steps.kind": "builtin (Shortcuts action), appIntent (Codex Connector App Intent), branch (If block), or variable (Set Variable).",
+      "steps.actionType": "For builtin, the Shortcuts action name. For appIntent, the Swift App Intent type name from Sources/Intents/CodexIntents.swift. Those intents declare no explicit static identifier, so Shortcuts lists them by the title in steps.title.",
+      "steps.title": "App Intent title as it appears in the Shortcuts action search.",
+      "steps.parameters": "For appIntent, keys match the exact @Parameter titles in CodexIntents.swift. An empty string means leave the field blank.",
+      "steps.output": "Variable created by the step and its type. Entity outputs list readable properties. Reference an output as {{name}} and an entity property as {{name.Property}}.",
+      "variables": "A step with kind variable stores a value under its Name parameter. Reference that value as {{Name}}.",
+      "references": "{{input}} is the Shortcut Input. {{template:id}} is a build-time placeholder: paste the text of the prompt template with that id where the placeholder appears. It is not a runtime variable.",
+      "branches": "A branch with conditions, then, and else maps to an If block. A branch with on, cases, and default maps to nested If blocks that compare the on value with each case; default takes the final Otherwise.",
+      "conditions": "Operators: isNotEmpty, isEmpty, equals, characterCountGreaterThan, lineCountGreaterThan, countEquals. Build count checks with Count and an If comparison. match:any means OR and match:all means AND; Shortcuts builds OR from nested If blocks where needed.",
+      "promptTemplates": "Each entry names a template file, its version from Prompts/VERSION, and the Use Model step that consumes it. In the Use Model action, choose the On-Device model and replace {{template:id}} with the template text.",
+      "speech": "Speak Text steps set Wait Until Finished to true so speech completes before the shortcut ends.",
+      "validation": "No one has built or run these graphs on a device. Treat them as build instructions and validate each shortcut in Shortcuts before relying on it."
+    }
+  },
+  "shortcut": {
+    "id": "talk-to-codex",
+    "name": "Talk to Codex",
+    "exportFileName": "Talk to Codex.shortcut",
+    "summary": "Dictates a task, compiles it on device with Apple Foundation Models, sends it to the selected Codex thread with Send Codex Prompt, and speaks the delivery outcome.",
+    "inputs": [],
+    "output": {
+      "type": "None",
+      "description": "Speaks the delivery outcome. Callers get no value."
+    },
+    "promptTemplates": [
+      {
+        "id": "compiler",
+        "path": "Prompts/compiler.md",
+        "version": 1,
+        "versionFile": "Prompts/VERSION",
+        "usedBy": "compilePrompt",
+        "usage": "Paste the template text where {{template:compiler}} appears in the Use Model prompt field. Choose the On-Device model."
+      }
+    ],
+    "actions": [
+      {
+        "id": "dictateTranscript",
+        "kind": "builtin",
+        "actionType": "Dictate Text",
+        "parameters": {},
+        "output": {
+          "name": "rawTranscript",
+          "type": "String"
+        },
+        "notes": "Keep the default language and stop behavior. Speak the task you want Codex to do."
+      },
+      {
+        "id": "resolveThread",
+        "kind": "builtin",
+        "actionType": "Run Shortcut",
+        "parameters": {
+          "Shortcut": "Select Codex Thread"
+        },
+        "output": {
+          "name": "thread",
+          "type": "CodexThreadEntity",
+          "properties": [
+            "Thread ID",
+            "Name",
+            "Working Directory",
+            "Preview"
+          ]
+        },
+        "notes": "Select Codex Thread returns the Codex Thread entity for Send Codex Prompt. To pin a thread at edit time, delete this step and set the Thread parameter on Send Codex Prompt to a Codex Thread entity picked in the editor. To forward a thread name, set Input to Shortcut Input."
+      },
+      {
+        "id": "compilePrompt",
+        "kind": "builtin",
+        "actionType": "Use Model",
+        "parameters": {
+          "Model": "On-Device",
+          "Prompt": "{{template:compiler}}\n\nRaw transcript:\n{{rawTranscript}}"
+        },
+        "promptTemplate": {
+          "id": "compiler",
+          "path": "Prompts/compiler.md",
+          "version": 1
+        },
+        "output": {
+          "name": "compiledPrompt",
+          "type": "String"
+        },
+        "notes": "Paste Prompts/compiler.md where {{template:compiler}} appears, then insert rawTranscript after the Raw transcript label. Leave Follow Up off so the shortcut stays audio-only."
+      },
+      {
+        "id": "complexPromptCheck",
+        "kind": "branch",
+        "actionType": "If",
+        "match": "any",
+        "conditions": [
+          {
+            "left": "{{compiledPrompt}}",
+            "operator": "characterCountGreaterThan",
+            "right": 280
+          },
+          {
+            "left": "{{compiledPrompt}}",
+            "operator": "lineCountGreaterThan",
+            "right": 1
+          }
+        ],
+        "then": [
+          {
+            "id": "appendTranscript",
+            "kind": "variable",
+            "actionType": "Set Variable",
+            "parameters": {
+              "Name": "promptToSend",
+              "Value": "{{compiledPrompt}}\n\nOriginal transcript:\n{{rawTranscript}}"
+            }
+          }
+        ],
+        "else": [
+          {
+            "id": "useCompiledPrompt",
+            "kind": "variable",
+            "actionType": "Set Variable",
+            "parameters": {
+              "Name": "promptToSend",
+              "Value": "{{compiledPrompt}}"
+            }
+          }
+        ],
+        "notes": "Treat the compiled prompt as complex when it runs past 280 characters or spans more than one line. Build the two checks with Count (Characters) and Count (Lines), then compare each total with its threshold. Nest the line-count If inside the Otherwise branch of the character-count If. Append the raw transcript only in the complex case."
+      },
+      {
+        "id": "sendPrompt",
+        "kind": "appIntent",
+        "actionType": "SendCodexPromptIntent",
+        "title": "Send Codex Prompt",
+        "parameters": {
+          "Thread": "{{thread}}",
+          "Prompt": "{{promptToSend}}"
+        },
+        "output": {
+          "name": "submission",
+          "type": "CodexTurnSubmissionEntity",
+          "properties": [
+            "Thread ID",
+            "Turn ID",
+            "Delivery Status",
+            "Message",
+            "Reconciled"
+          ]
+        },
+        "notes": "Send Codex Prompt returns a submission entity for acknowledged, ambiguous, rejected, and failed deliveries. Thrown errors such as missing configuration or an unreachable server stop the shortcut and show the intent error."
+      },
+      {
+        "id": "deliveryBranch",
+        "kind": "branch",
+        "actionType": "If",
+        "on": "{{submission.Delivery Status}}",
+        "cases": [
+          {
+            "equals": "acknowledged",
+            "steps": [
+              {
+                "id": "speakSubmitted",
+                "kind": "builtin",
+                "actionType": "Speak Text",
+                "parameters": {
+                  "Text": "Task submitted.",
+                  "Wait Until Finished": true
+                }
+              }
+            ]
+          },
+          {
+            "equals": "ambiguous",
+            "steps": [
+              {
+                "id": "speakAmbiguous",
+                "kind": "builtin",
+                "actionType": "Speak Text",
+                "parameters": {
+                  "Text": "Delivery uncertain. Check status before retrying.",
+                  "Wait Until Finished": true
+                }
+              }
+            ]
+          },
+          {
+            "equals": "rejected",
+            "steps": [
+              {
+                "id": "speakRejected",
+                "kind": "builtin",
+                "actionType": "Speak Text",
+                "parameters": {
+                  "Text": "Codex rejected the prompt. {{submission.Message}}",
+                  "Wait Until Finished": true
+                }
+              }
+            ]
+          },
+          {
+            "equals": "failed",
+            "steps": [
+              {
+                "id": "speakFailed",
+                "kind": "builtin",
+                "actionType": "Speak Text",
+                "parameters": {
+                  "Text": "Prompt not sent. {{submission.Message}}",
+                  "Wait Until Finished": true
+                }
+              }
+            ]
+          }
+        ],
+        "default": [
+          {
+            "id": "speakUnknown",
+            "kind": "builtin",
+            "actionType": "Speak Text",
+            "parameters": {
+              "Text": "Delivery status unknown. Check status before retrying.",
+              "Wait Until Finished": true
+            }
+          }
+        ],
+        "notes": "Build nested If blocks in this order: acknowledged, Otherwise ambiguous, Otherwise rejected, Otherwise failed, Otherwise the default case. Add no resubmit step in any branch. On ambiguous or failed, the user runs Codex Status to reconcile the pending operation and confirms before sending again."
+      }
+    ]
+  }
+}

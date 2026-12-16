@@ -1,0 +1,261 @@
+{
+  "schema": {
+    "name": "codex-connector-shortcut-source",
+    "version": 1,
+    "description": "Human-readable source manifest for one Apple Shortcut. Build the shortcut by hand in the Shortcuts app on an Apple Intelligence device. The Shortcuts app produces the binary .shortcut export on device.",
+    "conventions": {
+      "shortcut.exportFileName": "File name to use when you export the built shortcut from the Shortcuts app on device.",
+      "shortcut.inputs": "Shortcut Input fields the shortcut reads. An empty list means the shortcut reads no input.",
+      "shortcut.output": "Value the shortcut returns to a caller. Shortcuts that only speak return type None.",
+      "steps.id": "Stable name for the step inside this file.",
+      "steps.notes": "Build hint or behavior note for the step. Notes do not add actions.",
+      "steps.kind": "builtin (Shortcuts action), appIntent (Codex Connector App Intent), branch (If block), or variable (Set Variable).",
+      "steps.actionType": "For builtin, the Shortcuts action name. For appIntent, the Swift App Intent type name from Sources/Intents/CodexIntents.swift. Those intents declare no explicit static identifier, so Shortcuts lists them by the title in steps.title.",
+      "steps.title": "App Intent title as it appears in the Shortcuts action search.",
+      "steps.parameters": "For appIntent, keys match the exact @Parameter titles in CodexIntents.swift. An empty string means leave the field blank.",
+      "steps.output": "Variable created by the step and its type. Entity outputs list readable properties. Reference an output as {{name}} and an entity property as {{name.Property}}.",
+      "variables": "A step with kind variable stores a value under its Name parameter. Reference that value as {{Name}}.",
+      "references": "{{input}} is the Shortcut Input. {{template:id}} is a build-time placeholder: paste the text of the prompt template with that id where the placeholder appears. It is not a runtime variable.",
+      "branches": "A branch with conditions, then, and else maps to an If block. A branch with on, cases, and default maps to nested If blocks that compare the on value with each case; default takes the final Otherwise.",
+      "conditions": "Operators: isNotEmpty, isEmpty, equals, characterCountGreaterThan, lineCountGreaterThan, countEquals. Build count checks with Count and an If comparison. match:any means OR and match:all means AND; Shortcuts builds OR from nested If blocks where needed.",
+      "promptTemplates": "Each entry names a template file, its version from Prompts/VERSION, and the Use Model step that consumes it. In the Use Model action, choose the On-Device model and replace {{template:id}} with the template text.",
+      "speech": "Speak Text steps set Wait Until Finished to true so speech completes before the shortcut ends.",
+      "validation": "No one has built or run these graphs on a device. Treat them as build instructions and validate each shortcut in Shortcuts before relying on it."
+    }
+  },
+  "shortcut": {
+    "id": "select-codex-thread",
+    "name": "Select Codex Thread",
+    "exportFileName": "Select Codex Thread.shortcut",
+    "summary": "Resolves an optional spoken name or keyword to one Codex Thread entity. The shortcut asks the user to choose when several threads match and speaks a short error when none match.",
+    "inputs": [
+      {
+        "name": "Shortcut Input",
+        "type": "Text",
+        "required": false,
+        "description": "Optional thread name or keyword. When empty, the shortcut asks you to dictate one."
+      }
+    ],
+    "output": {
+      "name": "selectedThread",
+      "type": "CodexThreadEntity",
+      "properties": [
+        "Thread ID",
+        "Name",
+        "Working Directory",
+        "Preview"
+      ]
+    },
+    "promptTemplates": [],
+    "actions": [
+      {
+        "id": "inputCheck",
+        "kind": "branch",
+        "actionType": "If",
+        "match": "all",
+        "conditions": [
+          {
+            "left": "{{input}}",
+            "operator": "isNotEmpty"
+          }
+        ],
+        "then": [
+          {
+            "id": "useInputAsQuery",
+            "kind": "variable",
+            "actionType": "Set Variable",
+            "parameters": {
+              "Name": "query",
+              "Value": "{{input}}"
+            }
+          }
+        ],
+        "else": [
+          {
+            "id": "dictateQuery",
+            "kind": "builtin",
+            "actionType": "Dictate Text",
+            "parameters": {},
+            "output": {
+              "name": "dictatedQuery",
+              "type": "String"
+            },
+            "notes": "Speak the thread name or keyword. The shortcut asks for this because the caller passed no input."
+          },
+          {
+            "id": "useDictationAsQuery",
+            "kind": "variable",
+            "actionType": "Set Variable",
+            "parameters": {
+              "Name": "query",
+              "Value": "{{dictatedQuery}}"
+            }
+          }
+        ],
+        "notes": "If Shortcut Input has any value, use it as the query. Otherwise dictate a query."
+      },
+      {
+        "id": "listThreads",
+        "kind": "appIntent",
+        "actionType": "ListCodexThreadsIntent",
+        "title": "List Codex Threads",
+        "parameters": {
+          "Project Filter": ""
+        },
+        "output": {
+          "name": "threads",
+          "type": "[CodexThreadEntity]",
+          "properties": [
+            "Thread ID",
+            "Name",
+            "Working Directory",
+            "Preview"
+          ]
+        },
+        "notes": "Leave Project Filter blank to list every thread on the configured server. Enter a project filter to narrow the list."
+      },
+      {
+        "id": "filterThreads",
+        "kind": "builtin",
+        "actionType": "Filter List",
+        "parameters": {
+          "Input": "{{threads}}",
+          "Match": "any",
+          "Conditions": [
+            {
+              "property": "Name",
+              "operator": "contains",
+              "value": "{{query}}"
+            },
+            {
+              "property": "Preview",
+              "operator": "contains",
+              "value": "{{query}}"
+            },
+            {
+              "property": "Working Directory",
+              "operator": "contains",
+              "value": "{{query}}"
+            },
+            {
+              "property": "Thread ID",
+              "operator": "equals",
+              "value": "{{query}}"
+            }
+          ]
+        },
+        "output": {
+          "name": "matches",
+          "type": "[CodexThreadEntity]"
+        },
+        "notes": "Filter on the entity properties exposed by CodexThreadEntity. If your Shortcuts version offers one condition, keep Name contains query and add the remaining checks only when the first returns no matches."
+      },
+      {
+        "id": "noMatchCheck",
+        "kind": "branch",
+        "actionType": "If",
+        "match": "all",
+        "conditions": [
+          {
+            "left": "{{matches}}",
+            "operator": "countEquals",
+            "right": 0
+          }
+        ],
+        "then": [
+          {
+            "id": "speakNoMatch",
+            "kind": "builtin",
+            "actionType": "Speak Text",
+            "parameters": {
+              "Text": "No Codex thread matches {{query}}.",
+              "Wait Until Finished": true
+            }
+          },
+          {
+            "id": "stopNoMatch",
+            "kind": "builtin",
+            "actionType": "Stop This Shortcut",
+            "parameters": {}
+          }
+        ],
+        "else": [
+          {
+            "id": "singleMatchCheck",
+            "kind": "branch",
+            "actionType": "If",
+            "match": "all",
+            "conditions": [
+              {
+                "left": "{{matches}}",
+                "operator": "countEquals",
+                "right": 1
+              }
+            ],
+            "then": [
+              {
+                "id": "takeOnlyMatch",
+                "kind": "builtin",
+                "actionType": "Get Item from List",
+                "parameters": {
+                  "Input": "{{matches}}",
+                  "Index": "First Item"
+                },
+                "output": {
+                  "name": "onlyMatch",
+                  "type": "CodexThreadEntity"
+                },
+                "notes": "Get Item from List returns the single matching Codex Thread entity."
+              },
+              {
+                "id": "setSingleSelection",
+                "kind": "variable",
+                "actionType": "Set Variable",
+                "parameters": {
+                  "Name": "selectedThread",
+                  "Value": "{{onlyMatch}}"
+                }
+              }
+            ],
+            "else": [
+              {
+                "id": "chooseThread",
+                "kind": "builtin",
+                "actionType": "Choose from List",
+                "parameters": {
+                  "Input": "{{matches}}",
+                  "Prompt": "Select a Codex thread",
+                  "Select Multiple": false
+                },
+                "output": {
+                  "name": "chosenThread",
+                  "type": "CodexThreadEntity"
+                },
+                "notes": "When several threads match, the shortcut asks the user to pick one instead of guessing."
+              },
+              {
+                "id": "setChosenSelection",
+                "kind": "variable",
+                "actionType": "Set Variable",
+                "parameters": {
+                  "Name": "selectedThread",
+                  "Value": "{{chosenThread}}"
+                }
+              }
+            ]
+          }
+        ],
+        "notes": "Build count checks with Count on the filtered list and an If comparison. countEquals 0 means no matches; countEquals 1 means one match. For any other count, Choose from List shows each thread name with its working directory."
+      },
+      {
+        "id": "outputSelection",
+        "kind": "builtin",
+        "actionType": "Stop and Output",
+        "parameters": {
+          "Output": "{{selectedThread}}"
+        },
+        "notes": "Returns the chosen Codex Thread entity to the calling shortcut."
+      }
+    ]
+  }
+}

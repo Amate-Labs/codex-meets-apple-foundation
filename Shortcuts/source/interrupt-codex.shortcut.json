@@ -1,0 +1,144 @@
+{
+  "schema": {
+    "name": "codex-connector-shortcut-source",
+    "version": 1,
+    "description": "Human-readable source manifest for one Apple Shortcut. Build the shortcut by hand in the Shortcuts app on an Apple Intelligence device. The Shortcuts app produces the binary .shortcut export on device.",
+    "conventions": {
+      "shortcut.exportFileName": "File name to use when you export the built shortcut from the Shortcuts app on device.",
+      "shortcut.inputs": "Shortcut Input fields the shortcut reads. An empty list means the shortcut reads no input.",
+      "shortcut.output": "Value the shortcut returns to a caller. Shortcuts that only speak return type None.",
+      "steps.id": "Stable name for the step inside this file.",
+      "steps.notes": "Build hint or behavior note for the step. Notes do not add actions.",
+      "steps.kind": "builtin (Shortcuts action), appIntent (Codex Connector App Intent), branch (If block), or variable (Set Variable).",
+      "steps.actionType": "For builtin, the Shortcuts action name. For appIntent, the Swift App Intent type name from Sources/Intents/CodexIntents.swift. Those intents declare no explicit static identifier, so Shortcuts lists them by the title in steps.title.",
+      "steps.title": "App Intent title as it appears in the Shortcuts action search.",
+      "steps.parameters": "For appIntent, keys match the exact @Parameter titles in CodexIntents.swift. An empty string means leave the field blank.",
+      "steps.output": "Variable created by the step and its type. Entity outputs list readable properties. Reference an output as {{name}} and an entity property as {{name.Property}}.",
+      "variables": "A step with kind variable stores a value under its Name parameter. Reference that value as {{Name}}.",
+      "references": "{{input}} is the Shortcut Input. {{template:id}} is a build-time placeholder: paste the text of the prompt template with that id where the placeholder appears. It is not a runtime variable.",
+      "branches": "A branch with conditions, then, and else maps to an If block. A branch with on, cases, and default maps to nested If blocks that compare the on value with each case; default takes the final Otherwise.",
+      "conditions": "Operators: isNotEmpty, isEmpty, equals, characterCountGreaterThan, lineCountGreaterThan, countEquals. Build count checks with Count and an If comparison. match:any means OR and match:all means AND; Shortcuts builds OR from nested If blocks where needed.",
+      "promptTemplates": "Each entry names a template file, its version from Prompts/VERSION, and the Use Model step that consumes it. In the Use Model action, choose the On-Device model and replace {{template:id}} with the template text.",
+      "speech": "Speak Text steps set Wait Until Finished to true so speech completes before the shortcut ends.",
+      "validation": "No one has built or run these graphs on a device. Treat them as build instructions and validate each shortcut in Shortcuts before relying on it."
+    }
+  },
+  "shortcut": {
+    "id": "interrupt-codex",
+    "name": "Interrupt Codex",
+    "exportFileName": "Interrupt Codex.shortcut",
+    "summary": "Reads the selected thread for an Active Turn ID, sends Interrupt Codex Turn with that ID, and speaks the acknowledgment.",
+    "inputs": [],
+    "output": {
+      "type": "None",
+      "description": "Speaks the acknowledgment or the no-active-turn message. Callers get no value."
+    },
+    "promptTemplates": [],
+    "actions": [
+      {
+        "id": "resolveThread",
+        "kind": "builtin",
+        "actionType": "Run Shortcut",
+        "parameters": {
+          "Shortcut": "Select Codex Thread"
+        },
+        "output": {
+          "name": "thread",
+          "type": "CodexThreadEntity",
+          "properties": [
+            "Thread ID",
+            "Name",
+            "Working Directory",
+            "Preview"
+          ]
+        },
+        "notes": "Select Codex Thread returns the Codex Thread entity for Get Codex Status and Interrupt Codex Turn. To pin a thread at edit time, delete this step and set the Thread parameter on both intents to a Codex Thread entity picked in the editor."
+      },
+      {
+        "id": "getStatus",
+        "kind": "appIntent",
+        "actionType": "GetCodexStatusIntent",
+        "title": "Get Codex Status",
+        "parameters": {
+          "Thread": "{{thread}}"
+        },
+        "output": {
+          "name": "status",
+          "type": "CodexStatusEntity",
+          "properties": [
+            "Thread ID",
+            "Thread Name",
+            "State",
+            "Active Turn ID",
+            "Latest Turn ID",
+            "Latest Turn Status",
+            "Waiting On Approval",
+            "Waiting On User Input",
+            "Error Message",
+            "Pending Operation State",
+            "Pending Operation Turn ID",
+            "Pending Operation Message"
+          ]
+        },
+        "notes": "Read Active Turn ID from this output. Get Codex Status reconciles any stored pending operation before it reads thread state."
+      },
+      {
+        "id": "activeTurnCheck",
+        "kind": "branch",
+        "actionType": "If",
+        "match": "all",
+        "conditions": [
+          {
+            "left": "{{status.Active Turn ID}}",
+            "operator": "isNotEmpty"
+          }
+        ],
+        "then": [
+          {
+            "id": "interruptTurn",
+            "kind": "appIntent",
+            "actionType": "InterruptCodexTurnIntent",
+            "title": "Interrupt Codex Turn",
+            "parameters": {
+              "Thread": "{{thread}}",
+              "Active Turn ID": "{{status.Active Turn ID}}"
+            },
+            "output": {
+              "name": "acknowledgment",
+              "type": "String"
+            },
+            "notes": "Interrupt Codex Turn returns the server acknowledgment text. CodexClient sets that message to Interrupt requested. when the server accepts the request. The message confirms the request, not that the turn stopped."
+          },
+          {
+            "id": "speakAck",
+            "kind": "builtin",
+            "actionType": "Speak Text",
+            "parameters": {
+              "Text": "{{acknowledgment}}",
+              "Wait Until Finished": true
+            },
+            "notes": "Speaks the acknowledgment text returned by Interrupt Codex Turn."
+          }
+        ],
+        "else": [
+          {
+            "id": "speakNoActiveTurn",
+            "kind": "builtin",
+            "actionType": "Speak Text",
+            "parameters": {
+              "Text": "Codex has no active turn to interrupt.",
+              "Wait Until Finished": true
+            }
+          },
+          {
+            "id": "stopNoActiveTurn",
+            "kind": "builtin",
+            "actionType": "Stop This Shortcut",
+            "parameters": {}
+          }
+        ],
+        "notes": "Run Codex Status after an interrupt to read the updated turn status. Get Codex Status reconciles any stored pending operation before it reads thread state."
+      }
+    ]
+  }
+}
