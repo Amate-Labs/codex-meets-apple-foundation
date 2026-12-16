@@ -19,7 +19,7 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>CodexKeychainAccessGroup</key>
-	<string>$(AppIdentifierPrefix)com.example.codexconnector.shared</string>
+	<string>$(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared</string>
 	<key>EXAppExtensionAttributes</key>
 	<dict>
 		<key>EXExtensionPointIdentifier</key>

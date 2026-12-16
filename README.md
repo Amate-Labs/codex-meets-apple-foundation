@@ -69,13 +69,15 @@ Regenerate the Xcode project after changing `project.yml`:
 xcodegen generate
 ```
 
-Open `CodexConnector.xcodeproj`, select your development team, and replace the placeholder identifiers before installing on a device:
+Open `CodexConnector.xcodeproj` and select your development team. The project is configured for the `amatelabs.xyz` reverse-DNS identifiers:
 
-- Bundle identifiers: `com.example.codexconnector` and `com.example.codexconnector.intents`
-- App Group: `group.com.example.codexconnector`
-- Keychain access group: `$(AppIdentifierPrefix)com.example.codexconnector.shared`
+- Bundle identifiers: `xyz.amatelabs.codexconnector` and `xyz.amatelabs.codexconnector.intents`
+- App Group: `group.xyz.amatelabs.codexconnector`
+- Keychain access group: `$(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared`
 - `CodexKeychainAccessGroup` in both `Info.plist` files
 - Constants in `Sources/Codex/ConnectorStorage.swift`
+
+If you fork the project under another domain, update all of those together and regenerate the project with `xcodegen generate`.
 
 The app and extension share the App Group defaults suite and Keychain access group. Signed builds expand `$(AppIdentifierPrefix)` in the Info.plist key. If the group is unavailable or the app runs unsigned in a simulator, the Keychain store falls back to the default access group.
 

@@ -1,6 +1,6 @@
 name: CodexConnector
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: xyz.amatelabs
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -29,16 +29,16 @@ targets:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)com.example.codexconnector.shared"
+        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared"
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     entitlements:
       path: App/CodexConnector.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.example.codexconnector
+          - group.xyz.amatelabs.codexconnector
         keychain-access-groups:
-          - $(AppIdentifierPrefix)com.example.codexconnector.shared
+          - $(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared
     dependencies:
       - target: CodexConnectorIntents
         embed: true
@@ -50,7 +50,7 @@ targets:
         product: Transport
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.codexconnector
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.amatelabs.codexconnector
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
   CodexConnectorIntents:
@@ -67,16 +67,16 @@ targets:
         CFBundleVersion: "1"
         EXAppExtensionAttributes:
           EXExtensionPointIdentifier: com.apple.appintents-extension
-        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)com.example.codexconnector.shared"
+        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared"
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     entitlements:
       path: AppIntentsExtension/CodexConnectorIntents.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.example.codexconnector
+          - group.xyz.amatelabs.codexconnector
         keychain-access-groups:
-          - $(AppIdentifierPrefix)com.example.codexconnector.shared
+          - $(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared
     dependencies:
       - package: CodexConnectorPackage
         product: Intents
@@ -88,7 +88,7 @@ targets:
         product: Transport
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.codexconnector.intents
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.amatelabs.codexconnector.intents
         GENERATE_INFOPLIST_FILE: NO
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES

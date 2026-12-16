@@ -122,20 +122,13 @@ Stop the Simulator app with the square Stop button in Xcode when done.
 
 Do this when you need Siri, CarPlay, or lock-state behavior. Follow the identifier and signing steps in `README.md` if needed.
 
-1. Check that XcodeGen is installed (`xcodegen --version`, or run `brew install xcodegen`). Choose a unique reverse-DNS prefix such as `com.yourname.codexconnector` and replace the placeholders, then regenerate the project:
+1. The repository is already configured for `amatelabs.xyz`:
+   - Bundle identifiers: `xyz.amatelabs.codexconnector` and `xyz.amatelabs.codexconnector.intents`
+   - App Group: `group.xyz.amatelabs.codexconnector`
+   - Keychain access group: `$(AppIdentifierPrefix)xyz.amatelabs.codexconnector.shared`
+   - Matching constants in `Sources/Codex/ConnectorStorage.swift`
 
-   Run this from the repository root:
-
-   ```sh
-   NEW_PREFIX="com.yourname.codexconnector"
-   grep -rl "com\.example\.codexconnector" project.yml App AppIntentsExtension Sources/Codex/ConnectorStorage.swift | while read -r f; do
-     sed -i '' "s/com\.example\.codexconnector/${NEW_PREFIX}/g" "$f"
-   done
-   grep -rn "example\.codexconnector" project.yml App AppIntentsExtension Sources/Codex/ConnectorStorage.swift || echo "Placeholders replaced."
-   xcodegen generate
-   ```
-
-   The command updates both bundle IDs, the App Group, the Keychain access group, and `ConnectorStorage.swift` consistently. Do not edit only one of them.
+   If you fork under another domain, replace `xyz.amatelabs.codexconnector` and `bundleIdPrefix: xyz.amatelabs` in `project.yml`, both `Info.plist` files, both entitlements files, and `Sources/Codex/ConnectorStorage.swift`, then run `xcodegen generate`. Keep all of them consistent.
 
 2. Open `CodexConnector.xcodeproj`, select both targets under Signing & Capabilities, choose your paid team, and confirm both targets list the same App Group and Keychain sharing group.
 3. Connect the unlocked iPhone, trust the computer, select the device as the Xcode destination, and press Cmd+R.

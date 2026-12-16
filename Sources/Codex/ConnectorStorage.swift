@@ -2,13 +2,13 @@ import Foundation
 import Security
 
 public enum ConnectorSharedConfiguration {
-    public static let appGroupIdentifier = "group.com.example.codexconnector"
-    public static let keychainService = "com.example.codexconnector.codex-server"
+    public static let appGroupIdentifier = "group.xyz.amatelabs.codexconnector"
+    public static let keychainService = "xyz.amatelabs.codexconnector.codex-server"
     public static let keychainAccount = "bearer-token"
     public static let serverURLDefaultsKey = "codexConnector.serverURL"
     public static let pendingOperationsDefaultsKey = "codexConnector.pendingOperations"
     public static let keychainAccessGroupInfoPlistKey = "CodexKeychainAccessGroup"
-    public static let keychainAccessGroupSuffix = "com.example.codexconnector.shared"
+    public static let keychainAccessGroupSuffix = "xyz.amatelabs.codexconnector.shared"
 
     public static func defaultKeychainAccessGroup(
         bundle: Bundle = .main
