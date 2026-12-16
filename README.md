@@ -55,7 +55,9 @@ codex app-server \
   --ws-token-file "$HOME/.codex-connector/ws-token"
 ```
 
-The server reports `readyz` and `healthz` endpoints on the same port. Its WebSocket endpoint expects `Authorization: Bearer <token>` on the upgrade request. The local listener binds loopback only by default. For an iPhone or iPad, put it behind a trusted TLS tunnel or reverse proxy that forwards WebSocket upgrades and the `Authorization` header, then use the public `wss://` URL in the app. The client rejects plain `ws://` URLs except loopback hosts.
+The server reports `readyz` and `healthz` endpoints on the same port. Its WebSocket endpoint expects `Authorization: Bearer <token>` on the upgrade request. The local listener binds loopback only by default. For an iPhone or iPad, put it behind a trusted TLS tunnel or reverse proxy that forwards WebSocket upgrades and the `Authorization` header, then use the `wss://` URL in the app. The client rejects plain `ws://` URLs except loopback hosts.
+
+Official Codex docs describe WebSocket transport as experimental and unsupported. They do not provide a token provisioning command; generating the token file is an operator step. Prefer `--ws-token-file`. The alternative `--ws-token-sha256 HEX` is only a verifier and the client still needs the original token. Signed bearer tokens are available with `--ws-auth signed-bearer-token --ws-shared-secret-file` plus optional issuer, audience, and clock-skew flags. Non-loopback WebSocket listeners currently allow unauthenticated connections by default during rollout, so always configure authentication and terminate TLS outside Codex. See the [official App Server docs](https://learn.chatgpt.com/docs/app-server).
 
 Do not expose the server without authentication. Treat the capability token as a password and rotate it if it leaks.
 

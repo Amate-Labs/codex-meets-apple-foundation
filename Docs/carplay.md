@@ -10,7 +10,7 @@ Codex Connector supports a voice-only CarPlay workflow through Siri running Shor
 - The app needs no CarPlay entitlement for this path. Apple treats these shortcuts as ordinary Siri shortcuts, not as a CarPlay app.
 - Custom CarPlay app interfaces require an Apple entitlement for an approved app category plus App Review. Codex Connector ships no CarPlay scene, no CarPlay UI, and no CarPlay entitlement.
 - `Talk to Codex` and `Codex Status` use the on-device Foundation Models `Use Model` action. The iPhone needs Apple Intelligence turned on. See the prompt templates in `Prompts/` and the optional checks in `Docs/manual-test-matrix.md`.
-- The phone talks to the Codex App Server through the TLS tunnel described in section 1 of `Docs/manual-test-matrix.md` (`wss://<server>.<tailnet>.ts.net` for the reference server). The iPhone must stay connected to Tailscale, and the server and its tunnel must stay running.
+- The phone talks to the Codex App Server through the TLS tunnel described in section 1 of `Docs/manual-test-matrix.md` (`wss://<server>.<tailnet>.ts.net`). The iPhone must stay connected to the same tailnet, and the server and its tunnel must stay running.
 
 ## What you need
 
