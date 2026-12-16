@@ -1,0 +1,94 @@
+name: CodexConnector
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  CodexConnectorPackage:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  CodexConnector:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: App
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Codex Connector
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)com.example.codexconnector.shared"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: App/CodexConnector.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.example.codexconnector
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.codexconnector.shared
+    dependencies:
+      - target: CodexConnectorIntents
+        embed: true
+      - package: CodexConnectorPackage
+        product: Codex
+      - package: CodexConnectorPackage
+        product: JSONRPC
+      - package: CodexConnectorPackage
+        product: Transport
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.codexconnector
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+  CodexConnectorIntents:
+    type: extensionkit-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: AppIntentsExtension
+    info:
+      path: AppIntentsExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Codex Connector Intents
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.appintents-extension
+        CodexKeychainAccessGroup: "$(AppIdentifierPrefix)com.example.codexconnector.shared"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: AppIntentsExtension/CodexConnectorIntents.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.example.codexconnector
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.example.codexconnector.shared
+    dependencies:
+      - package: CodexConnectorPackage
+        product: Intents
+      - package: CodexConnectorPackage
+        product: Codex
+      - package: CodexConnectorPackage
+        product: JSONRPC
+      - package: CodexConnectorPackage
+        product: Transport
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.codexconnector.intents
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
