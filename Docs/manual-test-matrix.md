@@ -7,56 +7,86 @@ This is the short manual verification path. It assumes the Codex App Server runs
 | Item | Notes |
 |---|---|
 | Mac | With Xcode 27.3 or newer and an iPhone Simulator runtime |
-| Codex App Server | Running as one persistent process on the other server |
-| Server URL | A `wss://` URL that reaches that server through TLS |
-| Bearer token | The capability token from the server's token file |
+| Codex App Server | Running on the remote server with an authorized WebSocket endpoint |
+| Server example | `user@codex-server` is the reference server used in the examples below. Replace the user and host for your own server |
+| Server URL | `wss://<server>.<tailnet>.ts.net` for the reference server, or `wss://<server>.<tailnet>.ts.net` for another server on your tailnet |
+| Bearer token | The capability token on the remote server |
 | iPhone or iPad | Optional for the simulator smoke test. Required for Siri, CarPlay, and lock-state checks |
 | Apple Developer Program | Required for a physical device because App Groups and Keychain sharing need a paid team |
 
 Get these three things from whoever runs the app server:
 
-1. The secure WebSocket URL (`wss://...`)
+1. The WebSocket URL (`wss://...`)
 2. The bearer token
-3. Confirmation that the server is already running and will stay running during tests
+3. Confirmation that the server endpoint is running and will stay running during tests
 
 Do not paste the token into notes, screenshots, or git.
 
 ## 1. Check the remote server
 
-You only do this if you run the server yourself. If someone else runs it, skip to section 2.
+The examples use `user@codex-server` because that is the reference server. For another machine, replace `cristian`, `codex-server`, the URL, and the binary path. Everything in this section is server-owner setup. Do not change, restart, or stop a server you do not own.
 
-On the server, start one long-running authenticated Codex App Server. The connector never starts a server itself.
+The iOS connector speaks only to an official Codex App Server WebSocket endpoint protected by `--ws-auth capability-token`. It cannot use a Unix socket or stdio. Check the reference server without changing it:
 
 ```sh
-openssl rand -hex 32 | tr -d '\n' > "$HOME/.codex-connector/ws-token"
+ssh user@codex-server '
+  hostname
+  ps -eo pid,args | grep -E "codex app-server|cloudflared|tailscaled" | grep -v grep
+  (lsof -nP -iTCP:45123 -sTCP:LISTEN || true)
+  tailscale serve status 2>&1
+  ls -l "$HOME/.codex-connector/ws-token" 2>&1
+'
+```
+
+Interpretation for `codex-server`:
+
+- The Codex binary is available at `codex` and reports version `0.178.0`. It supports the required WebSocket flags even though `codex` is not on the non-interactive SSH PATH.
+- The existing managed daemon runs as `codex app-server --remote-control --listen unix:// --managed-daemon` on `~/.codex/app-server-control/app-server-control.sock`. It has no TCP WebSocket listener, no Tailscale Serve configuration, and no `~/.codex-connector/ws-token` file.
+- That daemon cannot serve the connector as-is. Leave it running. The server owner must add one long-running official WebSocket listener on a loopback port and a TLS tunnel. The connector never starts a server itself and needs no server code changes.
+
+If the reference server has no authorized WebSocket endpoint yet, the server owner runs this once on `codex-server` (reuse the same listener for all tests):
+
+```sh
+ssh user@codex-server
+
+BIN="$HOME/.codex/packages/app-server-daemon/current/bin/codex"
+mkdir -p "$HOME/.codex-connector"
 chmod 700 "$HOME/.codex-connector"
+[ -f "$HOME/.codex-connector/ws-token" ] || openssl rand -hex 32 | tr -d '\n' > "$HOME/.codex-connector/ws-token"
 chmod 600 "$HOME/.codex-connector/ws-token"
 
-codex app-server \
+# Run in tmux, screen, or a user service so it survives SSH logout.
+"$BIN" app-server \
   --listen ws://127.0.0.1:45123 \
   --ws-auth capability-token \
   --ws-token-file "$HOME/.codex-connector/ws-token"
 ```
 
-Keep that process and its terminal open. The server binds loopback only, so expose it to your phone through a trusted TLS tunnel on that same server:
+In a second SSH session on the same server, expose it to devices on your tailnet through HTTPS:
 
 ```sh
-# Option A: quick public TLS tunnel
-cloudflared tunnel --url http://127.0.0.1:45123
-
-# Option B: tailnet-only HTTPS tunnel with Tailscale
 tailscale serve --bg http://127.0.0.1:45123
+tailscale serve status
 ```
 
-For Option A, open the printed `https://...` address and change `https://` to `wss://` in the app. For Option B, use `wss://<server>.<tailnet>.ts.net`. Keep the tunnel running for the whole session.
+On `codex-server`, Tailscale reports the DNS name `<server>.<tailnet>.ts.net` and IP `<tailnet-ip>`. Use `wss://<server>.<tailnet>.ts.net` on the MacBook, the Simulator, and the iPhone, all connected to the same tailnet. For a different server, use `wss://<server>.<tailnet>.ts.net`.
 
-For a quick Simulator-only test, you can skip the public tunnel and forward the port over SSH from your Mac instead:
+Check the endpoint from the MacBook or iPhone:
 
 ```sh
-ssh -N -L 45123:127.0.0.1:45123 user@your-server
+curl -i --max-time 10 https://<server>.<tailnet>.ts.net/readyz
+curl -i --max-time 10 https://<server>.<tailnet>.ts.net/healthz
 ```
 
-Then use `ws://127.0.0.1:45123` in the Simulator. Plain `ws://` only works for loopback, so a physical iPhone needs the `wss://` tunnel.
+Expected: `HTTP/1.1 200 OK` for health checks. An unauthenticated WebSocket upgrade must not return `101`.
+
+Get the token from the server into your Mac clipboard without printing it:
+
+```sh
+ssh user@codex-server 'cat "$HOME/.codex-connector/ws-token"' | pbcopy
+```
+
+Clear the clipboard when finished with `pbcopy < /dev/null`.
 
 ## 2. Smoke test in the Simulator
 
@@ -64,7 +94,7 @@ You do not need signing for this step.
 
 1. Open `path/to/codex-meets-apple-foundation/CodexConnector.xcodeproj` in Xcode.
 2. Pick an iPhone Simulator in the toolbar destination menu, then press Cmd+R.
-3. In the app, enter the server URL (`wss://...` from your remote server, or `ws://127.0.0.1:45123` if using the SSH forward) and paste the token.
+3. In the app, enter `wss://<server>.<tailnet>.ts.net` (or your server's `wss://<server>.<tailnet>.ts.net` URL) and paste the token. The MacBook and Simulator must be connected to Tailscale.
 4. Tap Save Configuration, then Test Connection.
 
 Expected status: `Connected: ...` followed by the server user agent.
@@ -89,7 +119,7 @@ Do this when you need Siri, CarPlay, or lock-state behavior. Follow the identifi
 3. Connect the unlocked iPhone, trust the computer, select the device as the Xcode destination, and press Cmd+R.
 4. If iOS asks for Developer Mode, enable it under `Settings > Privacy & Security > Developer Mode` and restart.
 5. If iOS shows `Untrusted Developer`, trust the developer under `Settings > General > VPN & Device Management`.
-6. In the app, enter the remote `wss://` URL and token. Save Configuration, then Test Connection.
+6. In the app, enter `wss://<server>.<tailnet>.ts.net` and the token. Save Configuration, then Test Connection. The iPhone must be connected to Tailscale.
 
 Success: the app launches from the Home Screen and Test Connection shows `Connected: ...`.
 
@@ -99,8 +129,16 @@ Open the Shortcuts app and create one scratch shortcut. Add the action named in 
 
 First create a safe test thread:
 
-1. Add `Start Codex Thread` with `Working Directory` set to `/tmp/codex-manual-test` and leave `Model` blank.
-2. Run it. Expected: `Started Codex thread ...`.
+1. On the server that runs Codex, create a safe temporary working directory, or ask the server owner for an existing safe directory and use that path instead:
+
+   ```sh
+   ssh user@codex-server 'mkdir -p /tmp/codex-manual-test'
+   ```
+
+   `Working Directory` is a path on the server, not on your Mac or iPhone.
+
+2. Add `Start Codex Thread` with `Working Directory` set to `/tmp/codex-manual-test` and leave `Model` blank.
+3. Run it. Expected: `Started Codex thread ...`.
 
 Now test the basics against that thread:
 
@@ -142,13 +180,19 @@ Expected: the turn count increases by one or zero, never two. `Get Codex Status`
 
 ### P0-C: approval requests stay blocked
 
-1. Create or use a thread that will ask for command approval. In the Codex desktop client, use a thread with workspace-write sandbox and on-request approvals, or use the project default where your setup asks for approval.
+1. Create or use a thread that will ask for command approval. In the Codex client or remote-control session that can see `codex-server` threads, use a thread with workspace-write sandbox and on-request approvals, or use the server default where your setup asks for approval. Set this up through the Codex interface that owns the server. Do not change the server process for this test.
 2. Run `Send Codex Prompt` with a harmless command outside the workspace, for example `Run this exact shell command: touch /tmp/codex-approval-test.txt`.
 3. Wait a few seconds and run `Get Codex Status`.
 
 Expected when approval triggers: `State` = `waitingOnApproval` and `Waiting On Approval` = true. Run `Send Codex Prompt` again with another prompt. Expected: `Delivery Status` = `failed` with a message that the thread is waiting for approval in Codex, and no new turn is added.
 
-Check that the `touch` file does not exist. Resolve the approval or decline it in the Codex desktop client. Confirm the status updates afterwards and the connector never approved anything itself.
+Check on the server that the `touch` file does not exist:
+
+```sh
+ssh user@codex-server 'ls -l /tmp/codex-approval-test.txt'
+```
+
+Resolve the approval or decline it in the Codex client or remote-control session that sees the server's threads. Confirm the status updates afterwards and the connector never approved anything itself.
 
 If your setup never raises an approval request, record BLOCKED and why. Do not treat this gate as passed without seeing it.
 
@@ -206,7 +250,7 @@ For a failure, record the test ID, device and iOS version, app commit, server co
 
 ## Cleanup
 
-- Delete the test file `/tmp/codex-approval-test.txt` if it was created.
+- Delete the test file `/tmp/codex-approval-test.txt` on the server if it was created, and remove `/tmp/codex-manual-test` when finished.
 - Delete any test threads you created in Codex.
 - Tap Remove Credential in the app if you are done testing on that device.
 - Stop the tunnel and server only if you started them.
